@@ -308,7 +308,8 @@ static void handleConfig(int i, String p[4], int n)
   {
     if (key.equalsIgnoreCase("SSID"))
     {
-      if (val.length() == 0 || val.length() > 32) { sendError(i, "wifi::SSID"); return; }
+      // the EEPROM SSID slot (SSID_ADDRESS..PSWD_ADDRESS) holds 23 characters + 0
+      if (val.length() == 0 || val.length() > MAX_SSID_LEN) { sendError(i, "wifi::SSID"); return; }
       stagedSsid = val;
       stagedSsidSet = true;
       sendLine(i, "config::wifi::SSID::" + val);

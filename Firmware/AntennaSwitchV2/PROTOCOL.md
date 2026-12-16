@@ -97,7 +97,7 @@ is saved to EEPROM at once and echoed to **every** client, so several open apps 
 | `config::name::<1-5>::<text>` | Set a button name (up to 63 characters) |
 | `config::bands::<1-5>::<list>` | Set the bands that select this output: whole MHz values separated by commas, e.g. `14,21,28`. Empty clears the list. Takes effect at once |
 | `config::device::Name::<text>` | Set the switch name (up to 31 characters), used for discovery. The mDNS/DHCP host name follows it after the next restart |
-| `config::wifi::SSID::<ssid>` | Stage the network name (1–32 characters). Answer: the same line |
+| `config::wifi::SSID::<ssid>` | Stage the network name (1–23 characters: the EEPROM slot is 24 bytes, so longer names are refused here and on the `/SSID` page). Answer: the same line |
 | `config::wifi::Password::<pw>` | Stage the password: empty for an open network, else 8–63 characters. Answer: `config::wifi::Password::OK` |
 | `config::wifi::Apply::1` | Save the staged SSID and password, answer `config::wifi::Apply::OK` and `server::restart::1`, then restart and join that network |
 
