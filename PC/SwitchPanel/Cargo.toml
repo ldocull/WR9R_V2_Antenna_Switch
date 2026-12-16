@@ -2,6 +2,7 @@
 name = "wr9r-switch"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "Windows control panel for the WR9R V2 antenna switch: find it, switch antennas, set names, band map and Wi-Fi"
 
 [dependencies]

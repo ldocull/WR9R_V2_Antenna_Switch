@@ -790,8 +790,8 @@ void setup(void) {
     strcpy(antennaFreq[5], "6");    // null out freqs to start
 
     defaultDeviceName(deviceName);
-    strcpy(ssid,"HotBox2G");    // development fall back connections..
-    strcpy(password,"DEAD29DEAD");
+    ssid[0] = 0;                // no network yet: start the setup access point
+    password[0] = 0;
     saveSettings();
   }
  
@@ -803,7 +803,7 @@ void setup(void) {
   WiFi.mode(WIFI_STA);
   DEBUG_PORT.print("connecting to..."); // use a LAN if there is one..
   DEBUG_PORT.println(ssid);
-  WiFi.begin(ssid,password);
+  if (ssid[0]) WiFi.begin(ssid,password);
 
   randomSeed(analogRead(openAnalogPin));  // create temporary non-conflicting SSID for AP mode
   int timeout = 0;
