@@ -50,8 +50,22 @@ Install Rust from https://rustup.rs, then in this folder:
 cargo build --release
 ```
 
-The program is `target\release\wr9r-switch.exe`. Settings are kept in
-`%APPDATA%\WR9R-Switch\settings.json`.
+The program is `target\release\wr9r-switch.exe`, with `app_icon.ico` built in as its icon.
+Settings are kept in `%APPDATA%\WR9R-Switch\settings.json` (`~/.config/WR9R-Switch` on Linux).
+
+## Releases
+
+GitHub builds the app for Windows and Linux (`.github/workflows/switch-panel-release.yml`)
+whenever the app changes on main. To publish a release with both programs, push a tag
+that starts with `panel-v`:
+
+```
+git tag panel-v1.0.0
+git push origin panel-v1.0.0
+```
+
+The release then shows up on the repository's Releases page with `wr9r-switch-windows-x64.exe`
+and `wr9r-switch-linux-x64`. On Linux, make the file executable (`chmod +x`) before running it.
 
 ## Tests
 

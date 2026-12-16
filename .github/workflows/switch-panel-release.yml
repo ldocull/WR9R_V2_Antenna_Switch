@@ -1,0 +1,72 @@
+# Builds the WR9R Antenna Switch PC app for Windows and Linux.
+# Push a tag like "panel-v1.0.0" to publish a GitHub release with both builds;
+# any other run (push to main touching the app, or by hand) just builds and
+# keeps the files as workflow artifacts.
+name: Switch panel build
+
+on:
+  push:
+    branches: [main]
+    paths: ["PC/SwitchPanel/**", ".github/workflows/switch-panel-release.yml"]
+    tags: ["panel-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: PC/SwitchPanel
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            file: wr9r-switch.exe
+            asset: wr9r-switch-windows-x64.exe
+          - os: ubuntu-22.04
+            file: wr9r-switch
+            asset: wr9r-switch-linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: PC/SwitchPanel
+      - name: Test
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: Name the file
+        shell: bash
+        run: cp target/release/${{ matrix.file }} ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: PC/SwitchPanel/${{ matrix.asset }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/panel-v')
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: WR9R Antenna Switch app ${{ github.ref_name }}
+          body: |
+            WR9R Antenna Switch PC app (finds, controls and sets up the WR9R V2 switch; needs switch firmware 2.1 for the TCP channel, works with older firmware through its web pages).
+
+            - Windows: download wr9r-switch-windows-x64.exe and run it.
+            - Linux: download wr9r-switch-linux-x64, then `chmod +x wr9r-switch-linux-x64` and run it.
+          files: |
+            wr9r-switch-windows-x64.exe
+            wr9r-switch-linux-x64
