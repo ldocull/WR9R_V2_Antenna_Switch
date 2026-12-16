@@ -47,7 +47,13 @@ char antennaName[6][64];
 // #define EEPROM_SIZE (ANT_NAME_ADDRESS+(6*ANT_ADDR_OFFSET))
 #define ANT_FREQ_ADDRESS (ANT_NAME_ADDRESS+(6*(ANT_ADDR_OFFSET)))
 char antennaFreq[6][ANT_ADDR_OFFSET];
-#define EEPROM_SIZE (ANT_FREQ_ADDRESS+(6*ANT_ADDR_OFFSET))
+// Extension block (added with the TCP control channel). It has its own tag, so units
+// that were set up with older firmware keep their names/bands and get a default name.
+#define EXT_TAG_ADDRESS (ANT_FREQ_ADDRESS+(6*ANT_ADDR_OFFSET))
+#define EXT_TAG_0 0x5A
+#define EXT_TAG_1 0xA1
+#define DEVNAME_ADDRESS (EXT_TAG_ADDRESS+4)
+#define EEPROM_SIZE (DEVNAME_ADDRESS+DEVICE_NAME_LEN+4)
 
 char myIPstr[40];
 String myIPstring;
@@ -102,7 +108,7 @@ const int FT_Freq2bcdLUT[] ={ 0,  1,   3,  7, 10, 14, 18, 21, 24, 28, 50};  // 5
 
 #define NUM_BANDS 5
 #define MAX_VALUES_PER_BAND 16
-char band_inputs[200];
+char band_inputs[(NUM_BANDS*ANT_ADDR_OFFSET)+8];  // room for 5 full band lists
 int bands[NUM_BANDS][MAX_VALUES_PER_BAND];
 int band_lengths[NUM_BANDS];
 
@@ -147,6 +153,7 @@ void setupBandPlan()
 {
   int i = 0;
   band_inputs[0] = 0;
+  memset(band_lengths, 0, sizeof(band_lengths));
   for(i=0; i<NUM_BANDS; i++)
   {
       strcat(band_inputs, antennaFreq[i]); // retrieve freqs for each band
@@ -243,6 +250,10 @@ void saveSettings()
             EEStore(ANT_FREQ_ADDRESS + (ANT_ADDR_OFFSET * (i)), trim(antennaFreq[i]));
         }
 
+        EEStore(DEVNAME_ADDRESS, deviceName);
+        EEPROM.write(EXT_TAG_ADDRESS, EXT_TAG_0);  // extension block valid
+        EEPROM.write(EXT_TAG_ADDRESS+1, EXT_TAG_1);
+
         EEPROM.write(TAG_ADDRESS, TAG_INIT_0);  // tag to show the EEPROM initialized and valid
         EEPROM.write(TAG_ADDRESS+1, TAG_INIT_1);
 
@@ -334,6 +345,7 @@ void FREQchange()
         antFreq[x] = (String)antennaFreq[x];
       }
       saveSettings();
+      setupBandPlan();   // use the new band lists at once (TCP clients may read them too)
   }
   tempStr = FREQSformhtml;
   tempStr += "<label for=\"ant1\">ANT-1: </label><input type=\"text\" id=\"ant1\" value=\" " + antFreq[0] + "\" name=\"ant1\"><br><br>";
@@ -473,19 +485,12 @@ void handleRoot() {
 
 
 //
-//  Change output states from button post
+//  Select one output (1-5, 0 = all off) and set the relays. No HTTP reply, so it can be
+//  used from the TCP control channel and the radio band inputs.
 //
-void Output_Change(int i)
-{ 
-  String output;
-
-  digitalWrite(led, 1);
-  
-  output = AntennaSiteHeader;
-  
-  // output the stat of each antenna selector 
-    output += ButtonHeader;
-
+void selectAntenna(int i, ChangeSource src)
+{
+    lastSource = src;
     output1=0;
     output2=0;
     output3=0;
@@ -521,32 +526,54 @@ void Output_Change(int i)
     }
       
     Update_Relays();
-    handleRoot();
+}
 
+int currentAntenna()
+{
+  if (output1) return 1;
+  if (output2) return 2;
+  if (output3) return 3;
+  if (output4) return 4;
+  if (output5) return 5;
+  return 0;
+}
+
+//
+//  Change output states from button post
+//
+void Output_Change(int i)
+{
+    selectAntenna(i, lastSource);
+    handleRoot();
 }
 
 void Output_Change_ONE()
 {
+  lastSource = SRC_WEB;
   Output_Change(1);
   digitalWrite(OVERRIDE, LOW); // LED ON to show manual selection
 }
 void Output_Change_TWO()
 {
+  lastSource = SRC_WEB;
   Output_Change(2);
   digitalWrite(OVERRIDE, LOW); // LED ON to show manual selection
 }
 void Output_Change_THREE()
 {
+  lastSource = SRC_WEB;
   Output_Change(3);
   digitalWrite(OVERRIDE, LOW); // LED ON to show manual selection
 }
 void Output_Change_FOUR()
 {
+  lastSource = SRC_WEB;
   Output_Change(4);
   digitalWrite(OVERRIDE, LOW); // LED ON to show manual selection
 }
 void Output_Change_FIVE()
 {
+  lastSource = SRC_WEB;
   Output_Change(5);
   digitalWrite(OVERRIDE, LOW); // LED ON to show manual selection
 }
@@ -730,6 +757,17 @@ void setup(void) {
       getNames();      // recover button names...
       getFreqs();      // recover frequency lists
       setupBandPlan(); // setup freq range list to select switch from      
+
+      if ((EEPROM.read(EXT_TAG_ADDRESS) == EXT_TAG_0) && (EEPROM.read(EXT_TAG_ADDRESS+1) == EXT_TAG_1))
+      {
+        EERecover(DEVNAME_ADDRESS, deviceName);
+        deviceName[DEVICE_NAME_LEN-1] = 0;
+      }
+      else
+      {
+        defaultDeviceName(deviceName);   // first start after the update
+        saveSettings();
+      }
   }
   else
   {
@@ -748,12 +786,17 @@ void setup(void) {
     strcpy(antennaFreq[4], "5");    // null out freqs to start
     strcpy(antennaFreq[5], "6");    // null out freqs to start
 
+    defaultDeviceName(deviceName);
     strcpy(ssid,"HotBox2G");    // development fall back connections..
     strcpy(password,"DEAD29DEAD");
     saveSettings();
   }
  
+  makeHostName(deviceName, hostName);
+  DEBUG_PORT.printf("Switch name: %s (host %s)\n", deviceName, hostName);
+
   //station part
+  WiFi.setHostname(hostName);   // DHCP host name, so many routers resolve it by name
   WiFi.mode(WIFI_STA);
   DEBUG_PORT.print("connecting to..."); // use a LAN if there is one..
   DEBUG_PORT.println(ssid);
@@ -762,7 +805,8 @@ void setup(void) {
   randomSeed(analogRead(openAnalogPin));  // create temporary non-conflicting SSID for AP mode
   int timeout = 0;
   char tempAPssid[24];
-  sprintf(tempAPssid,"WR9Ras%3d", (int)random(0,999));
+  // Setup access point name: fixed per unit (last MAC bytes), so the PC app can find it
+  sprintf(tempAPssid,"WR9R-Setup-%02X%02X", (uint8_t)(ESP.getEfuseMac()>>32), (uint8_t)(ESP.getEfuseMac()>>40));
   DEBUG_PORT.println(tempAPssid);
 
   while(WiFi.status() != WL_CONNECTED)
@@ -804,7 +848,7 @@ void setup(void) {
 
   // WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, brown_reg_temp); //enable brownout detector
 
-  if (MDNS.begin("WR9R Antenna Switch V2")) {
+  if (MDNS.begin(hostName)) {      // <hostName>.local (no spaces, so resolvers can look it up)
     DEBUG_PORT.println("MDNS responder started");
   }
 
@@ -823,6 +867,8 @@ void setup(void) {
 
   server.begin();
   DEBUG_PORT.println("HTTP server started");
+
+  controlBegin();                       // TCP control channel + UDP discovery
 
 // HOST_PORT.println("ok:");
   DEBUG_PORT.printf(myIPstr);
@@ -844,6 +890,7 @@ int debouncer1 = 0;
 void loop(void) {
 
   server.handleClient();
+  controlLoop();
 
   if (interruptCounter > 0) 
   {
@@ -865,10 +912,11 @@ void loop(void) {
 
           digitalWrite(OVERRIDE, HIGH); // LED OFF
 
+          lastBandMHz = Freq2bcdLUT[KBandBCD];
           int x = find_band_for_frequency(Freq2bcdLUT[KBandBCD]) + 1; // go thru map conversion
           DEBUG_PORT.print(" Out= ");
           DEBUG_PORT.println(x);
-          Output_Change(x);    // direct set...
+          selectAntenna(x, SRC_K3);    // direct set...
 
     }
     
@@ -896,10 +944,11 @@ void loop(void) {
 
           digitalWrite(OVERRIDE, HIGH); // LED OFF
 
+          lastBandMHz = FT_Freq2bcdLUT[YBandBCD];
           int x = find_band_for_frequency(FT_Freq2bcdLUT[YBandBCD]) + 1; // go thru map conversion
           DEBUG_PORT.print(" Out= ");
           DEBUG_PORT.println(x);
-          Output_Change(x);    // direct set...
+          selectAntenna(x, SRC_YAESU);    // direct set...
       }    
     }
     else
@@ -934,6 +983,7 @@ void loop(void) {
 
         digitalWrite(OVERRIDE, LOW); // LED ON to show manual selection
 
+        lastSource = SRC_PANEL;
         Update_Relays();
 
         DEBUG_PORT.print("Panel Change - ");

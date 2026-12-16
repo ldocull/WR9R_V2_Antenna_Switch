@@ -38,6 +38,7 @@
 #include <EEPROM.h>
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
+#include "TcpControl.h"
 
 #define DEBUG_PORT Serial
 #define HOST_PORT Serial2
@@ -119,5 +120,19 @@ void Output_Change_FIVE();
 void Output_Change(int);
 
 char *trim(char *s);   // trim ends of spaces..
+
+// Shared with the TCP control channel (TcpControl.cpp)
+extern int output1, output2, output3, output4, output5;
+extern char ssid[64];
+extern char password[64];
+extern char antennaName[6][64];
+extern char antennaFreq[6][64];
+extern String antName[6];
+extern String antFreq[6];
+void saveSettings();
+void setupBandPlan();
+int find_band_for_frequency(int megaHZ);
+void selectAntenna(int i, ChangeSource src);   // set relays only (no HTTP reply)
+int currentAntenna();                          // 1-5, or 0 when no output is on
 
 #endif 
