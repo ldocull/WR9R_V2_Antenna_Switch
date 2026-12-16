@@ -468,13 +468,70 @@ impl eframe::App for App {
     }
 }
 
+/// The largest image in app_icon.ico, for the window's title bar and taskbar.
+/// Icon images are stored either as PNG or as a BMP-style bitmap; both are read.
+fn window_icon() -> Option<egui::IconData> {
+    let ico: &[u8] = include_bytes!("../app_icon.ico");
+    let count = u16::from_le_bytes([*ico.get(4)?, *ico.get(5)?]) as usize;
+    let mut best: Option<(u32, &[u8])> = None;
+    for i in 0..count {
+        let e = ico.get(6 + 16 * i..22 + 16 * i)?;
+        let w = if e[0] == 0 { 256 } else { e[0] as u32 };
+        let size = u32::from_le_bytes([e[8], e[9], e[10], e[11]]) as usize;
+        let off = u32::from_le_bytes([e[12], e[13], e[14], e[15]]) as usize;
+        let data = ico.get(off..off + size)?;
+        if best.is_none_or(|(bw, _)| w > bw) {
+            best = Some((w, data));
+        }
+    }
+    let data = best?.1;
+    if data.starts_with(b"\x89PNG") {
+        eframe::icon_data::from_png_bytes(data).ok()
+    } else {
+        bmp_icon(data)
+    }
+}
+
+/// A 32-bit BMP-style icon image (BITMAPINFOHEADER, bottom-up BGRA rows, then a mask).
+fn bmp_icon(d: &[u8]) -> Option<egui::IconData> {
+    let rd = |o: usize| d.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let hdr = rd(0)? as usize;
+    let w = rd(4)? as usize;
+    let h = rd(8)? as usize / 2; // the height counts the mask too
+    let bpp = u16::from_le_bytes([*d.get(14)?, *d.get(15)?]);
+    if bpp != 32 || w == 0 || h == 0 {
+        return None;
+    }
+    let px = d.get(hdr..hdr + w * h * 4)?;
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    for y in (0..h).rev() {
+        for p in px[y * w * 4..(y + 1) * w * 4].chunks_exact(4) {
+            rgba.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
+        }
+    }
+    Some(egui::IconData { rgba, width: w as u32, height: h as u32 })
+}
+
 fn main() -> eframe::Result {
+    let mut viewport = egui::ViewportBuilder::default();
+    if let Some(icon) = window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: viewport
             .with_title("WR9R Antenna Switch")
             .with_inner_size([660.0, 680.0])
             .with_min_inner_size([480.0, 420.0]),
         ..Default::default()
     };
     eframe::run_native("WR9R Antenna Switch", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+}
+
+#[cfg(test)]
+mod icon_tests {
+    #[test]
+    fn app_icon_loads() {
+        let i = super::window_icon().expect("app_icon.ico has a PNG or 32-bit image");
+        assert_eq!(i.rgba.len(), (i.width * i.height * 4) as usize);
+    }
 }
