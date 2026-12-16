@@ -100,5 +100,15 @@ configuration commands and discovery, is in
 
 ## License
 
-The firmware is released under the MIT-style permission notice in its source files.
-(c) 2020–2025 Larry D. O'Cull, WR9R.
+This project (firmware, PC app, hardware design files, enclosure and documentation) is
+released under the [MIT License](LICENSE). Copyright (c) 2020–2026 Larry D. O'Cull, WR9R.
+
+Some files come from other people and keep their own licenses:
+
+- `Firmware/AntennaSwitchV2/src/ESP32TimeHelper.cpp`, `WiFiClientSecureESP32.cpp`,
+  `ssl_client32.cpp` and their headers: MIT (K. Suwatchai), with parts under LGPL-2.1
+  (Hristo Gochkov, Evandro Copercini) and Apache-2.0 (ARM mbed TLS), as their headers say.
+- KiCad part libraries in `Hardware/KiCad/WifiAntSwitch_V2/` (`691322110006/`,
+  `DCJ200_10_A_K1_K/`, `ESP32_DEVKITC_32E/`, `ul_*`, and the vendor `.step`/`.stp` models):
+  supplied by SnapMagic, Ultra Librarian and the part makers under their own terms. They are
+  included only so the KiCad project opens; they are not covered by the MIT License.
