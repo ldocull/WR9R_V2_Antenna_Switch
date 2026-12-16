@@ -17,7 +17,7 @@
 #define CTRL_TCP_PORT    3628     // control channel (KAT500 Server uses 4628)
 #define DISCOVERY_PORT   3628     // UDP discovery probe/answer
 #define DEVICE_NAME_LEN  32       // including the terminating 0
-#define MAX_SSID_LEN     23       // EEPROM SSID slot is 24 bytes (see AS_Wifi.cpp)
+#define SSID_MAX_CHARS     23       // EEPROM SSID slot is 24 bytes (see AS_Wifi.cpp)
 
 // Who made the last antenna change (reported as switch::meter::Source::<name>)
 enum ChangeSource { SRC_NONE = 0, SRC_PANEL, SRC_WEB, SRC_K3, SRC_YAESU, SRC_TCP };

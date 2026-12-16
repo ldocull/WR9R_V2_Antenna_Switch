@@ -600,7 +600,7 @@ void SSIDchange()
     content += "'\" /></body></html>";
     server.send(200, "text/html", content); 
               
-    if ((t1 > 4) && (t1 <= MAX_SSID_LEN) && (t2 > 7)) 
+    if ((t1 > 4) && (t1 <= SSID_MAX_CHARS) && (t2 > 7)) 
     {
         DEBUG_PORT.println("Resetting..");
         WiFi.persistent(false);
@@ -656,7 +656,7 @@ void SSIDchange()
     if(t1 < 4)
       DEBUG_PORT.print("SSID too short - ");
 
-    if(t1 > MAX_SSID_LEN)
+    if(t1 > SSID_MAX_CHARS)
       DEBUG_PORT.print("SSID too long (23 max) - ");
 
     DEBUG_PORT.println("Log in Failed");
